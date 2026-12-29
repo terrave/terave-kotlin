@@ -1,0 +1,959 @@
+# Terrave mobile app API and UX contract
+
+This document is the contract for the Terrave field collection app. The `/api/app` routes are implemented and covered by `tests/app_api.rs`; this file is the source of truth for request and response shapes.
+
+Base URL: `{APP_URL}/api/app`
+
+Entity IDs (`unit`, `garden`, `species`, and so on) are UUID strings. User IDs are integers. Timestamps serialize as RFC 3339 UTC, for example `"2026-12-01T08:12:00Z"`. Request dates are `YYYY-MM-DD`.
+
+## How to use this document
+
+1. Implement the mobile client against these request and response shapes.
+2. Verify against a running server using the local checks below before wiring the emulator.
+3. Follow the UX section when designing screens. Do not invent extra field-collection flows that the API cannot support.
+
+## Connecting during development
+
+Confirm transport before debugging the app. Work through these checks in order.
+
+1. From the host machine, confirm the server and its port:
+
+   ```bash
+   curl -i http://localhost:8000/api/version
+   ```
+
+   Any port other than 8000 in your serve output replaces 8000 everywhere below.
+
+2. Android emulator: `localhost` inside the emulator is the emulator itself, never your machine. Use the host loopback alias:
+
+   ```
+   http://10.0.2.2:8000/api/app
+   ```
+
+   As a transport-only test, open `http://10.0.2.2:8000/api/version` in Chrome inside the emulator. If that fails, the problem is networking or cleartext policy, not the app code.
+
+3. Cleartext HTTP: Android 9 and later block `http://` by default. Allow it for development with `android:usesCleartextTraffic="true"` on the `<application>` element, or a network security config that permits `10.0.2.2`. Debug builds of React Native templates usually allow cleartext already; release builds do not.
+
+4. Genymotion emulators use `10.0.3.2` instead of `10.0.2.2`. iOS simulators share the host stack, so `http://localhost:8000/api/app` works there.
+
+5. A physical phone on the same Wi-Fi needs your machine's LAN IP, for example `http://192.168.1.20:8000/api/app`, a server bound to all interfaces, and an open firewall port.
+
+6. Every protected request needs `Authorization: Bearer {token}` from `POST /login`. Missing or revoked tokens return `401`, which the app must treat as "back to login".
+
+## Local verification with curl
+
+Run from the host, where `localhost` is correct.
+
+```bash
+curl -s http://localhost:8000/api/app/login \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json' \
+  -d '{"email":"field@terrave.test","password":"password","device_name":"curl"}'
+```
+
+Copy `data.token` into `TOKEN`, then exercise any endpoint:
+
+```bash
+curl -s http://localhost:8000/api/app/me \
+  -H 'Accept: application/json' \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+A login for a multi-organisation account returns `422` with an `organisations` array; retry with `"organisation_id"` from that array.
+
+## Conventions
+
+### Headers
+
+| Header | Value |
+| --- | --- |
+| `Accept` | `application/json` |
+| `Content-Type` | `application/json` unless the request includes files |
+| `Authorization` | `Bearer {token}` on every route except login |
+| `X-Organisation-Id` | Organisation UUID. Required when the user belongs to more than one organisation. |
+
+Profile image and file fields use `multipart/form-data`. All other writes use JSON.
+
+### Success envelopes
+
+Single resource:
+
+```json
+{ "data": { } }
+```
+
+Created resource: `201` with the same `{ "data": ... }` shape.
+
+Lists use the Laravel paginator, 20 items per page unless noted:
+
+```json
+{
+  "current_page": 1,
+  "data": [],
+  "first_page_url": "https://example.test/api/app/assignments?page=1",
+  "from": null,
+  "last_page": 1,
+  "last_page_url": "https://example.test/api/app/assignments?page=1",
+  "links": [],
+  "next_page_url": null,
+  "path": "https://example.test/api/app/assignments",
+  "per_page": 20,
+  "prev_page_url": null,
+  "to": null,
+  "total": 0
+}
+```
+
+The app may ignore `links`, `from`, `to`, and the page URLs. It must use `data`, `current_page`, `last_page`, and `next_page_url`.
+
+Query: `?page=1`. Optional `?per_page=` up to 50.
+
+Unpaginated collections still use `{ "data": [ ... ] }`.
+
+### Errors
+
+| Status | Meaning |
+| --- | --- |
+| `401` | Missing or invalid token |
+| `403` | Authenticated but not allowed to use the app for this organisation |
+| `404` | Record missing, archived, or outside the user's assigned subtree |
+| `422` | Validation failed |
+| `429` | Too many login attempts |
+
+```json
+{
+  "message": "The name field is required.",
+  "errors": {
+    "name": ["The name field is required."]
+  }
+}
+```
+
+Treat `404` as "not in your assignment", not as a prompt to search the rest of the organisation.
+
+## Access model
+
+A user is assigned one or more units. Assignment covers that unit and every descendant, down to leaf farmers and their gardens.
+
+Example hierarchy:
+
+```
+Region → District → Sub-County → Parish → Group → Farmer → Garden
+```
+
+If the user is assigned a Parish:
+
+- They can open that Parish, its Groups, Farmers, and gardens.
+- They can create Groups under the Parish, Farmers under those Groups, and gardens on those Farmers.
+- They cannot open a sibling Parish or create a unit whose parent is outside the subtree.
+
+Roles:
+
+- `admin` and `manager` have `unit.manage` and can use the app without assignments. They see the full organisation.
+- `field-officer` collects inside assigned subtrees. With no assignment they get empty assignments and cannot collect.
+- `analyst` may view, not collect. Login still succeeds so they can inspect assigned units, but create and update routes return `403`.
+
+Rules the app must enforce in the UI, matching the API:
+
+- Show only assigned roots on the home screen, unless the user is an org-wide manager.
+- Drill down one child type at a time.
+- Offer **Add {child type}** only when the current unit has a child type and the user can write.
+- Offer **Add garden** only on a leaf unit and only when the user can write.
+- Hide archive, delete, verify, polygon review, and carbon actions. Those stay on the web dashboard.
+
+Out-of-scope records return `404`.
+
+## Auth
+
+Login binds a personal access token to the device. There is no two-factor step in this app.
+
+### `POST /login`
+
+No token.
+
+```json
+{
+  "email": "field@terrave.test",
+  "password": "password",
+  "device_name": "Amina's Pixel",
+  "organisation_id": "019c99cf-4666-7244-afd6-6391b5c07166"
+}
+```
+
+`organisation_id` is optional when the user belongs to one organisation. If they belong to several and it is omitted, `422`:
+
+```json
+{
+  "message": "Choose an organisation.",
+  "errors": {
+    "organisation_id": ["Choose an organisation."]
+  },
+  "organisations": [
+    {
+      "id": "019c99cf-4666-7244-afd6-6391b5c07166",
+      "name": "Acacia Forestry",
+      "slug": "acacia-forestry",
+      "role": "field-officer"
+    }
+  ]
+}
+```
+
+Success `200`:
+
+```json
+{
+  "data": {
+    "token": "1|plain-text-token",
+    "user": {
+      "id": 12,
+      "name": "Amina N.",
+      "email": "field@terrave.test"
+    },
+    "organisation": {
+      "id": "019c99cf-4666-7244-afd6-6391b5c07166",
+      "name": "Acacia Forestry",
+      "slug": "acacia-forestry"
+    },
+    "role": "field-officer",
+    "can_collect": true,
+    "assignments": [],
+    "unit_types": []
+  }
+}
+```
+
+`role` is kebab-case: `admin`, `manager`, `analyst`, `field-officer`.
+
+`can_collect` is true for admin, manager, and field officer. The app uses it to hide write actions.
+
+`assignments` and `unit_types` use the same objects as `GET /assignments` and `GET /unit-types`. The app can boot from login without a second round trip. For managers with no assignments, `assignments.data` is empty and the app loads top-level units from search or from the highest `unit_types` entry.
+
+Invalid credentials: `422` on `email` with `These credentials do not match our records.`
+
+### `POST /logout`
+
+Revokes the current token. `200`:
+
+```json
+{ "data": { "ok": true } }
+```
+
+### `GET /me`
+
+Same payload as login `data`, without `token`. Refresh this on app resume. `assignments` here is the first page.
+
+## Bootstrap payloads
+
+### Unit type
+
+```json
+{
+  "id": "019c9a01-1111-7036-af6d-9bfe2c63b4c8",
+  "name": "Parish",
+  "plural_name": "Parishes",
+  "icon": "home",
+  "level_order": 3,
+  "code_prefix": "PAR",
+  "code_strategy": "sequential",
+  "code_padding": 2,
+  "preview_next_code": "PAR-12",
+  "is_leaf": false,
+  "child_type_id": "019c9a01-2222-7036-af6d-9bfe2c63b4c8"
+}
+```
+
+`level_order` 1 is the leaf that holds gardens. Higher numbers sit above it.
+
+`icon` is one of: `hexagon`, `map`, `map-pin`, `map-pinned`, `land-plot`, `globe`, `mountain`, `landmark`, `building-2`, `home`, `warehouse`, `users`, `users-round`, `user`, `handshake`, `layers`, `network`, `folder-tree`, `trees`, `tree-pine`, `sprout`, `leaf`, `wheat`, `tractor`.
+
+`code_prefix` null means the collector must type a Unit ID when creating. Otherwise the server allocates the next code and the app may leave `code` empty. `code_strategy` is `sequential` or `random`.
+
+`code` on a unit may still be null on older records.
+
+### `GET /unit-types`
+
+Unpaginated. Ordered from highest level to leaf.
+
+```json
+{
+  "data": [
+    {
+      "id": "019c9a01-0001-7036-af6d-9bfe2c63b4c8",
+      "name": "Region",
+      "plural_name": "Regions",
+      "icon": "map",
+      "level_order": 6,
+      "code_prefix": "REG",
+      "code_strategy": "sequential",
+      "code_padding": 2,
+      "preview_next_code": "REG-03",
+      "is_leaf": false,
+      "child_type_id": "019c9a01-0002-7036-af6d-9bfe2c63b4c8"
+    }
+  ]
+}
+```
+
+### Unit list item
+
+Used by assignments, children, and search.
+
+```json
+{
+  "id": "019c9a01-aaaa-7036-af6d-9bfe2c63b4c8",
+  "code": "PAR-04",
+  "name": "Kabembe",
+  "path": "/019c9a01-0001-7036-af6d-9bfe2c63b4c8/019c9a01-aaaa-7036-af6d-9bfe2c63b4c8",
+  "parent_id": "019c9a01-bbbb-7036-af6d-9bfe2c63b4c8",
+  "unit_type": {
+    "id": "019c9a01-1111-7036-af6d-9bfe2c63b4c8",
+    "name": "Parish",
+    "plural_name": "Parishes",
+    "icon": "home",
+    "level_order": 3
+  },
+  "child_type": {
+    "id": "019c9a01-2222-7036-af6d-9bfe2c63b4c8",
+    "name": "Group",
+    "plural_name": "Groups",
+    "icon": "users",
+    "level_order": 2
+  },
+  "has_children": true,
+  "children_count": 8,
+  "gardens_count": 0,
+  "identifiers": [
+    { "field_name": "Parish ID", "value": "PAR-04" },
+    { "field_name": "Parish Name", "value": "Kabembe" }
+  ],
+  "created_at": "2026-12-01T08:12:00Z"
+}
+```
+
+`child_type` is null on a leaf. `gardens_count` is meaningful on a leaf. Prefer identifier values for the row title when present; fall back to `name`, then `code`.
+
+### `GET /assignments`
+
+Paginated assigned roots only, not the whole subtree. Empty for a manager who will browse from the top of the hierarchy.
+
+For managers, the app should also offer `GET /units/search` or children of organisation roots. Root units are those with `parent_id` null. `GET /assignments` for a manager with no assignments may return organisation roots so the app has a starting list.
+
+### `GET /units/{unit}`
+
+`404` if out of scope.
+
+```json
+{
+  "data": {
+    "id": "019c9a01-aaaa-7036-af6d-9bfe2c63b4c8",
+    "code": "PAR-04",
+    "name": "Kabembe",
+    "path": "/019c9a01-0001-7036-af6d-9bfe2c63b4c8/019c9a01-aaaa-7036-af6d-9bfe2c63b4c8",
+    "parent": {
+      "id": "019c9a01-bbbb-7036-af6d-9bfe2c63b4c8",
+      "code": "SCY-02",
+      "name": "Kyampisi",
+      "archived": false
+    },
+    "unit_type": {
+      "id": "019c9a01-1111-7036-af6d-9bfe2c63b4c8",
+      "name": "Parish",
+      "plural_name": "Parishes",
+      "icon": "home",
+      "level_order": 3
+    },
+    "child_type": {
+      "id": "019c9a01-2222-7036-af6d-9bfe2c63b4c8",
+      "name": "Group",
+      "plural_name": "Groups",
+      "icon": "users",
+      "level_order": 2
+    },
+    "children_count": 8,
+    "gardens_count": 0,
+    "created_at": "2026-12-01T08:12:00Z",
+    "templates": [
+      {
+        "id": "019c9a01-t001-7036-af6d-9bfe2c63b4c8",
+        "name": "Parish Info",
+        "fields": [
+          {
+            "id": "019c9a01-f001-7036-af6d-9bfe2c63b4c8",
+            "field_name": "Parish Name",
+            "field_type": "text",
+            "value": "Kabembe",
+            "url": null
+          },
+          {
+            "id": "019c9a01-f002-7036-af6d-9bfe2c63b4c8",
+            "field_name": "Registered",
+            "field_type": "boolean",
+            "value": true,
+            "url": null
+          },
+          {
+            "id": "019c9a01-f003-7036-af6d-9bfe2c63b4c8",
+            "field_name": "Photo",
+            "field_type": "image",
+            "value": "units/019c9a01-aaaa-7036-af6d-9bfe2c63b4c8/photo.jpg",
+            "url": "/storage/units/019c9a01-aaaa-7036-af6d-9bfe2c63b4c8/photo.jpg"
+          },
+          {
+            "id": "019c9a01-f004-7036-af6d-9bfe2c63b4c8",
+            "field_name": "Meeting point",
+            "field_type": "location",
+            "value": { "lat": 0.3476, "lng": 32.5825 },
+            "url": null
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+File `url` values are path-absolute. Prefix them with `{APP_URL}` when loading images.
+
+Boolean profile values on read are JSON booleans. Location values are `{ "lat", "lng" }` objects.
+
+### `GET /units/{unit}/children`
+
+Paginated immediate children. `404` if the unit is out of scope. Empty page if the unit is a leaf.
+
+### `GET /units/search?unit_type_id={id}&q={query}`
+
+`q` minimum 2 characters. Search is limited to the assigned subtree. Matches unit `name`, `code`, and text profile field values. Paginated unit list items.
+
+## Profile templates
+
+### `GET /unit-types/{unit_type}/templates`
+
+Used to render create and edit forms before a unit exists.
+
+```json
+{
+  "data": [
+    {
+      "id": "019c9a01-t010-7036-af6d-9bfe2c63b4c8",
+      "name": "Farmer Profile",
+      "sort_order": 1,
+      "fields_count": 4,
+      "fields": [
+        {
+          "id": "019c9a01-f010-7036-af6d-9bfe2c63b4c8",
+          "field_name": "Farmer ID",
+          "field_type": "text",
+          "is_required": true,
+          "is_unique": true,
+          "is_identifier": true,
+          "field_options": [],
+          "sort_order": 1,
+          "depends_on_field_id": null,
+          "depends_on_value": null
+        },
+        {
+          "id": "019c9a01-f011-7036-af6d-9bfe2c63b4c8",
+          "field_name": "Gender",
+          "field_type": "select",
+          "is_required": true,
+          "is_unique": false,
+          "is_identifier": false,
+          "field_options": ["Female", "Male"],
+          "sort_order": 2,
+          "depends_on_field_id": null,
+          "depends_on_value": null
+        },
+        {
+          "id": "019c9a01-f012-7036-af6d-9bfe2c63b4c8",
+          "field_name": "Has payment details",
+          "field_type": "boolean",
+          "is_required": false,
+          "is_unique": false,
+          "is_identifier": false,
+          "field_options": [],
+          "sort_order": 3,
+          "depends_on_field_id": null,
+          "depends_on_value": null
+        },
+        {
+          "id": "019c9a01-f013-7036-af6d-9bfe2c63b4c8",
+          "field_name": "Mobile money number",
+          "field_type": "text",
+          "is_required": true,
+          "is_unique": false,
+          "is_identifier": false,
+          "field_options": [],
+          "sort_order": 4,
+          "depends_on_field_id": "019c9a01-f012-7036-af6d-9bfe2c63b4c8",
+          "depends_on_value": "true"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Field types: `text`, `number`, `date`, `boolean`, `select`, `image`, `file`, `location`.
+
+Conditional fields: show a field only when the parent field's current value equals `depends_on_value`. For boolean parents, compare against `"true"` or `"false"`. Hidden fields are not required.
+
+Boolean fields are never treated as required, even if `is_required` is true. Unchecked means `"false"`.
+
+Image uploads are limited to 5 MB. Other files to 10 MB.
+
+## Creating and updating units
+
+`name` is required, max 255. `code` max 64.
+
+### `POST /units`
+
+Parent must be in scope. `unit_type_id` must be the child type of that parent. Creating a root unit is not allowed on the app API.
+
+JSON body when there are no uploads:
+
+```json
+{
+  "unit_type_id": "019c9a01-2222-7036-af6d-9bfe2c63b4c8",
+  "parent_id": "019c9a01-aaaa-7036-af6d-9bfe2c63b4c8",
+  "name": "Nakato Group",
+  "code": null,
+  "profile": {
+    "019c9a01-f010-7036-af6d-9bfe2c63b4c8": "GRP-19",
+    "019c9a01-f011-7036-af6d-9bfe2c63b4c8": "Nakato Group",
+    "019c9a01-f012-7036-af6d-9bfe2c63b4c8": "true"
+  },
+  "locations": {
+    "019c9a01-f004-7036-af6d-9bfe2c63b4c8": { "lat": 0.3476, "lng": 32.5825 }
+  }
+}
+```
+
+Multipart when there are image or file fields:
+
+- `unit_type_id`, `parent_id`, `name`, `code`
+- `profile[{field_id}]` for text, number, date, boolean, select
+- `locations[{field_id}][lat]`, `locations[{field_id}][lng]`
+- `uploads[{field_id}]` file part
+
+Boolean profile values on write: `"true"` or `"false"`. Date values: `YYYY-MM-DD`. Number values are strings on the wire, for example `"12.5"`.
+
+`201` returns the same shape as `GET /units/{unit}`.
+
+If `code` is omitted and the type has a prefix, the server allocates the next Unit ID.
+
+If an identifier field is unique and already used: `422` on `profile.{field_id}`.
+
+### `PATCH /units/{unit}`
+
+Same body as create, without `unit_type_id`. Parent cannot be changed. Existing image and file values stay unless a new upload is sent. `200` returns the unit detail.
+
+No archive or delete on the app API.
+
+## Gardens
+
+Gardens belong to a leaf unit.
+
+### Garden object
+
+This matches the dashboard garden payload, plus list-friendly totals when returned from the unit garden list.
+
+```json
+{
+  "id": "019c9a02-1111-7036-af6d-9bfe2c63b4c8",
+  "garden_code": "GRD-ABCD1234",
+  "status": "draft",
+  "planted_at": "2026-11-12T00:00:00Z",
+  "verified_at": null,
+  "created_at": "2026-12-02T09:00:00Z",
+  "centerpoint": { "type": "Point", "coordinates": [32.5825, 0.3476] },
+  "unit": {
+    "id": "019c9a01-cccc-7036-af6d-9bfe2c63b4c8",
+    "code": "FRM-010",
+    "name": "Nakato",
+    "type": "Farmer",
+    "archived": false
+  },
+  "polygon": {
+    "id": "019c9a02-2222-7036-af6d-9bfe2c63b4c8",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[32.58, 0.34], [32.59, 0.34], [32.59, 0.35], [32.58, 0.34]]]
+    },
+    "area_hectares": 1.2345,
+    "status": "valid",
+    "created_at": "2026-12-02T09:10:00Z"
+  }
+}
+```
+
+Garden `status`: `draft`, `verified`, `rejected`.
+
+Polygon `status`: `pending`, `valid`, `invalid`, `flagged`.
+
+On submit, the server validates immediately:
+
+- Invalid geometry becomes `invalid`.
+- Valid geometry with no overlap becomes `valid`.
+- Overlap with another latest polygon becomes `invalid`. Touching boundaries are allowed.
+
+`flagged` is set by a GIS reviewer on the dashboard. The collector may resubmit when the latest polygon is `invalid` or `flagged`. The collector cannot mark a polygon valid or flagged.
+
+List rows from `GET /units/{unit}/gardens` use the same garden object.
+
+### `GET /units/{unit}/gardens`
+
+Paginated garden objects. Leaf units only; otherwise `404`.
+
+### `GET /gardens/{garden}`
+
+```json
+{
+  "data": {
+    "garden": {},
+    "plantings": [],
+    "visits": [],
+    "monitoring": [],
+    "stats": { "planted": 150, "established": 120 }
+  }
+}
+```
+
+Nested objects match the planting, visit, and monitoring shapes below.
+
+### `POST /gardens`
+
+```json
+{
+  "unit_id": "019c9a01-cccc-7036-af6d-9bfe2c63b4c8",
+  "garden_code": null,
+  "planted_at": "2026-11-12"
+}
+```
+
+`unit_id` must be an in-scope leaf. Empty `garden_code` lets the server allocate one. `garden_code` max 64. `201` returns the garden object.
+
+### `PATCH /gardens/{garden}`
+
+```json
+{
+  "garden_code": "GRD-ABCD1234",
+  "planted_at": "2026-11-12"
+}
+```
+
+Cannot move a garden to another unit from the app.
+
+### `POST /gardens/{garden}/polygon`
+
+```json
+{
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [32.58, 0.34],
+        [32.59, 0.34],
+        [32.59, 0.35],
+        [32.58, 0.34]
+      ]
+    ]
+  }
+}
+```
+
+Coordinates are `[longitude, latitude]`. The ring must close. The dashboard currently posts geometry as a JSON string; the app API accepts a GeoJSON object.
+
+`201` returns the garden object with the new latest polygon. The polygon `status` is `valid` or `invalid`. Show `invalid` on the map and let the collector redraw.
+
+If a latest polygon already exists, `POST` still replaces it, matching the dashboard. Prefer `PATCH` for redraws from the app UI.
+
+### `PATCH /gardens/{garden}/polygon`
+
+Same body. Allowed when the latest polygon is `invalid` or `flagged`. Otherwise `422`.
+
+## Species and plantings
+
+### `GET /species?q=`
+
+Paginated. `q` optional. Search scientific or common name.
+
+```json
+{
+  "id": "019c9a03-1111-7036-af6d-9bfe2c63b4c8",
+  "scientific_name": "Grevillea robusta",
+  "common_name": "Grevillea",
+  "genus": "Grevillea",
+  "family": "Proteaceae",
+  "planting_unit_form": "tree"
+}
+```
+
+`planting_unit_form`: `tree`, `shrub`, `bamboo_clump`. Use this for count labels: trees, shrubs, or clumps.
+
+### Planting object
+
+```json
+{
+  "id": "019c9a03-2222-7036-af6d-9bfe2c63b4c8",
+  "planted_at": "2026-11-12T00:00:00Z",
+  "age_years": 0,
+  "planted_count": 80,
+  "established_count": 70,
+  "species": {
+    "id": "019c9a03-1111-7036-af6d-9bfe2c63b4c8",
+    "scientific_name": "Grevillea robusta",
+    "common_name": "Grevillea",
+    "default_carbon_factor": 0.47
+  }
+}
+```
+
+`age_years` on read is the current computed age, not only the stored value. The app displays counts. It does not calculate carbon.
+
+### `POST /gardens/{garden}/plantings`
+
+```json
+{
+  "species_id": "019c9a03-1111-7036-af6d-9bfe2c63b4c8",
+  "planted_at": "2026-11-12",
+  "age_years": 0,
+  "planted_count": 80
+}
+```
+
+The same species cannot be attached twice to one garden. `201` returns the planting object.
+
+### `POST /gardens/{garden}/plantings/{planting}/count-updates`
+
+```json
+{
+  "update_type": "established",
+  "tree_count": 70,
+  "recorded_at": "2026-12-20"
+}
+```
+
+`update_type`: `planted` or `established`. `201`:
+
+```json
+{
+  "data": {
+    "id": "019c9a03-3333-7036-af6d-9bfe2c63b4c8",
+    "update_type": "established",
+    "tree_count": 70,
+    "recorded_at": "2026-12-20T00:00:00Z"
+  }
+}
+```
+
+## Visits and monitoring
+
+### `POST /gardens/{garden}/visits`
+
+```json
+{
+  "visited_at": "2026-12-20",
+  "notes": "Farmer present. Fence intact."
+}
+```
+
+`notes` max 2000. `201`:
+
+```json
+{
+  "data": {
+    "id": "019c9a04-1111-7036-af6d-9bfe2c63b4c8",
+    "visited_at": "2026-12-20T00:00:00Z",
+    "notes": "Farmer present. Fence intact.",
+    "creator": { "id": 12, "name": "Amina N." }
+  }
+}
+```
+
+### `POST /gardens/{garden}/monitoring`
+
+```json
+{
+  "tree_count_alive": 118,
+  "tree_count_dead": 6,
+  "health_score": 4,
+  "notes": "Dry spell, mulch holding.",
+  "recorded_at": "2026-12-20"
+}
+```
+
+`tree_count_alive` and `tree_count_dead` are required and at least 0. `health_score` is 1 to 5, or null. `recorded_at` is required. `201`:
+
+```json
+{
+  "data": {
+    "id": "019c9a04-2222-7036-af6d-9bfe2c63b4c8",
+    "tree_count_alive": 118,
+    "tree_count_dead": 6,
+    "health_score": 4,
+    "notes": "Dry spell, mulch holding.",
+    "recorded_at": "2026-12-20T00:00:00Z"
+  }
+}
+```
+
+## Endpoint index
+
+| Method | Path | Auth |
+| --- | --- | --- |
+| `POST` | `/login` | no |
+| `POST` | `/logout` | yes |
+| `GET` | `/me` | yes |
+| `GET` | `/assignments` | yes |
+| `GET` | `/unit-types` | yes |
+| `GET` | `/unit-types/{unit_type}/templates` | yes |
+| `GET` | `/units/search` | yes |
+| `GET` | `/units/{unit}` | yes |
+| `GET` | `/units/{unit}/children` | yes |
+| `GET` | `/units/{unit}/gardens` | yes |
+| `POST` | `/units` | yes |
+| `PATCH` | `/units/{unit}` | yes |
+| `POST` | `/gardens` | yes |
+| `GET` | `/gardens/{garden}` | yes |
+| `PATCH` | `/gardens/{garden}` | yes |
+| `POST` | `/gardens/{garden}/polygon` | yes |
+| `PATCH` | `/gardens/{garden}/polygon` | yes |
+| `GET` | `/species` | yes |
+| `POST` | `/gardens/{garden}/plantings` | yes |
+| `POST` | `/gardens/{garden}/plantings/{planting}/count-updates` | yes |
+| `POST` | `/gardens/{garden}/visits` | yes |
+| `POST` | `/gardens/{garden}/monitoring` | yes |
+
+## Notes for clients
+
+The client must:
+
+- Read `Authorization` and `X-Organisation-Id` the same way it will in production.
+- Paginate with `page` and stop when `next_page_url` is null.
+- Surface `422` field errors on the matching inputs, including `profile.{field_id}`, `uploads.{field_id}`, and `locations.{field_id}.lat`.
+- Treat unknown IDs as `404`.
+- Keep submitted form values when a request fails so the collector can retry.
+
+Do not invent extra endpoints in the client. If a screen needs data, it must come from the endpoint index above.
+
+## UX guide for the app agent
+
+This app is used outdoors, often one-handed, on mixed Android devices, sometimes with poor signal. Design for collection speed and orientation in the hierarchy, not for dashboard analytics.
+
+Do not copy the web dashboard layout onto a phone. The web app is a desk tool with tables, filters, and configuration. The mobile app is a drill-down collector.
+
+### Product posture
+
+- The home screen is **My assignments**, not an organisation-wide directory, unless `can_collect` is true for a manager and assignments are empty.
+- Navigation follows the unit tree. The user should always know which assigned root they are inside.
+- Primary actions are create child, create garden, map boundary, record planting, visit, and monitoring.
+- Carbon, verification, billing, team, and unit-type configuration are out of the app.
+
+### Information architecture
+
+```
+Login
+  -> Organisation picker, only if login returns several organisations
+  -> Assignments
+    -> Unit
+      -> Children of next type
+        -> ...
+          -> Leaf farmer
+            -> Gardens
+              -> Garden
+                -> Boundary
+                -> Plantings
+                -> Visits
+                -> Monitoring
+    -> Search
+    -> Account
+```
+
+Use a stack per assignment drill-down. Keep a visible breadcrumb of unit names. Back always returns to the parent unit, not to a global list.
+
+Tabs are peers. If the garden screen uses tabs for Plantings, Visits, and Monitoring, do not slide between those tabs.
+
+### Screen guidance
+
+**Login.** Email, password, and a quiet organisation name after success. Persist the token and organisation id in secure storage. On `401`, return to login and clear the token. If login returns `organisations`, show a simple picker before entering the app.
+
+**Assignments.** Large rows: type icon, identifier or name, code, child count. Empty state: "No units assigned. Ask a manager to assign your area." Do not show a create button here for field officers.
+
+**Unit.** Header with type icon, name, code. Sections: Profile, then Children or Gardens. Sticky primary button: `Add {child plural}` or `Add garden`, only if `can_collect`. Secondary action: Edit profile. Show profile fields as read-only values grouped by template. Hide empty optional fields rather than showing a wall of dashes.
+
+**Create / edit unit.** Generate the form from `GET /unit-types/{id}/templates`. Put identifier fields first. Always include Name. If `code_prefix` is set, hide the Unit ID input and show the preview. Parent is implicit from the current screen; do not ask the collector to pick a parent from the whole organisation. Image fields open the camera first, gallery second. Location fields capture GPS, then allow a pin adjust. Disable submit until required visible fields are filled. Map `422` errors onto those fields. Keep the form on failure.
+
+**Search.** Search within the current assignment. Require 2 characters. Show type, name, and code. Opening a result still lands on the unit screen with its breadcrumb.
+
+**Leaf farmer.** Gardens are the main list. Each row: garden code, status, polygon status, area if mapped. Primary action: Add garden, then immediately offer Map boundary.
+
+**Garden.** Status, area, planted and established totals. Primary actions as large targets: Map, Add species, Record visit, Record monitoring. Do not show Verify. If the polygon is `invalid` or `flagged`, the Map action is the first thing on the screen.
+
+**Boundary.** Full-screen map, satellite if available. Draw or walk the polygon. Show live area. Submit is explicit. After submit, show the returned status. If `invalid` or `flagged`, keep redraw available. If `valid`, show the polygon as read-only. Coordinates are longitude, then latitude. Close the ring before submit.
+
+**Planting.** Species picker with search. Counts use a numeric keyboard. Label the count with the species `planting_unit_form`. After create, offer "Add another species" without leaving the garden. If the species is already on the garden, send the collector to a count update instead of a second attach.
+
+**Visit and monitoring.** Default dates to today. Monitoring uses numeric fields for alive, dead, and health 1-5. Keep notes optional and short.
+
+**Account.** Name, organisation, role, assignment names, logout.
+
+### Building screens from templates
+
+Treat templates as the form schema. Do not hard-code farmer fields.
+
+Render order: templates by `sort_order`, fields by `sort_order`. Identifier fields first within a template.
+
+Field widgets:
+
+| `field_type` | Widget |
+| --- | --- |
+| `text` | Single-line input |
+| `number` | Decimal keypad, send as string |
+| `date` | Date picker, send `YYYY-MM-DD` |
+| `boolean` | Switch, send `"true"` / `"false"` |
+| `select` | Sheet or picker from `field_options` |
+| `image` | Camera / gallery, preview, multipart upload |
+| `file` | File picker, multipart upload |
+| `location` | GPS button plus map pin |
+
+When a parent value changes, recompute visibility. Clear hidden dependent values in the UI so the collector is not surprised later. The server also drops hidden values on save.
+
+Use the organisation's unit type names from `/unit-types`. Never hard-code Farmer, Parish, or Group. Buttons read `Add Group`, `Add Farmer`, `Add garden`. Empty child lists read `No groups yet` using the plural name from the API.
+
+### Interaction and motion
+
+- Respond on press, not after the network returns. Buttons scale slightly on press, about `0.97` for 100ms.
+- Keep navigation transitions short and interruptible. Do not animate every list insert.
+- Lists should keep scroll position when returning from a child.
+- Use haptics only for successful submit and polygon close.
+- Respect reduced motion: fade instead of slide when the OS requests it.
+- Minimum tap target 44pt. Sticky actions sit above the home indicator.
+- Prefer system sheets for pickers and confirms.
+- Tab switches never slide.
+
+If the app is Expo / React Native, put gesture-driven motion on the UI thread with Reanimated. Do not animate layout on every GPS tick. Do not use core `Animated` for the map draw gesture.
+
+Should this animate at all:
+
+- Scrolling, tab switches, keyboard: no custom animation.
+- Press feedback: near-imperceptible.
+- Sheets and the polygon success state: standard short motion.
+
+### Field conditions
+
+- High contrast text. Do not rely on colour alone for polygon or garden status. Pair status with a word.
+- Cache the last opened assignment tree in memory for the session. Offline sync is out of scope for v1. If a request fails, keep the form values and let the user retry.
+- GPS and camera permission prompts appear at the moment of use, with a one-line reason.
+- Destructive actions are absent. Do not add swipe-to-delete.
+- Outdoor readability beats decorative density. One primary action per screen.
+
+### What the agent must not do
+
+- Do not build unit-type or template editors.
+- Do not let the collector pick any parent in the organisation.
+- Do not show units outside assignments.
+- Do not add carbon calculation, polygon approval, or garden verification.
+- Do not copy dashboard tables onto the phone.
+- Do not block UI implementation on unfinished server routes. Mock this contract.
+- Do not change colours or invent a second visual language. Follow the existing Terrave product language and system controls.

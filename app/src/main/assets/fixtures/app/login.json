@@ -1,0 +1,18 @@
+{
+  "data": {
+    "token": "1|terrave-mock-token-amina",
+    "user": {
+      "id": 12,
+      "name": "Amina N.",
+      "email": "field@terrave.test"
+    },
+    "organisation": {
+      "id": "019c99cf-4666-7244-afd6-6391b5c07166",
+      "name": "Acacia Forestry",
+      "slug": "acacia-forestry"
+    },
+    "role": "field-officer",
+    "assignments": [],
+    "unit_types": []
+  }
+}

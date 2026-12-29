@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+
+            <!-- Subtle circular survey ring (safe zone centered at 144,144) -->
+            <path
+                android:name="halo_ring"
+                android:pathData="M144,72 A72,72 0 1,1 143.9,72"
+                android:strokeColor="#338AD1AE"
+                android:strokeWidth="3"
+                android:strokeLineCap="round"
+                android:trimPathEnd="0" />
+
+            <!-- Ground hill contour arc -->
+            <path
+                android:name="ground_arc"
+                android:pathData="M98,196 Q144,182 190,196"
+                android:strokeColor="#8AD1AE"
+                android:strokeWidth="6"
+                android:strokeLineCap="round"
+                android:trimPathEnd="0" />
+
+            <!-- Trunk growing from ground pivot (144, 192) -->
+            <group
+                android:name="trunk_group"
+                android:pivotX="144"
+                android:pivotY="192"
+                android:scaleX="1"
+                android:scaleY="0">
+                <path
+                    android:fillColor="#F7F6F1"
+                    android:pathData="M139,193 L141,132 L147,132 L149,193 Z" />
+                <path
+                    android:strokeColor="#F7F6F1"
+                    android:strokeWidth="4.5"
+                    android:strokeLineCap="round"
+                    android:pathData="M144,162 L127,147 M144,154 L161,140" />
+            </group>
+
+            <!-- Canopy group with gentle wind-sway settle -->
+            <group
+                android:name="canopy_sway"
+                android:pivotX="144"
+                android:pivotY="168"
+                android:rotation="0">
+
+                <!-- Lower canopy tier -->
+                <group
+                    android:name="canopy_bottom"
+                    android:pivotX="144"
+                    android:pivotY="156"
+                    android:scaleX="0"
+                    android:scaleY="0">
+                    <path
+                        android:fillColor="#40916C"
+                        android:pathData="M144,128 C122,128 106,144 106,158 C106,167 115,172 144,172 C173,172 182,167 182,158 C182,144 166,128 144,128 Z" />
+                </group>
+
+                <!-- Middle canopy tier -->
+                <group
+                    android:name="canopy_mid"
+                    android:pivotX="144"
+                    android:pivotY="138"
+                    android:scaleX="0"
+                    android:scaleY="0">
+                    <path
+                        android:fillColor="#8AD1AE"
+                        android:pathData="M144,108 C125,108 113,122 113,136 C113,144 123,149 144,149 C165,149 175,144 175,136 C175,122 163,108 144,108 Z" />
+                </group>
+
+                <!-- Upper crown leaf tier -->
+                <group
+                    android:name="canopy_top"
+                    android:pivotX="144"
+                    android:pivotY="118"
+                    android:scaleX="0"
+                    android:scaleY="0">
+                    <path
+                        android:fillColor="#F7F6F1"
+                        android:pathData="M144,86 C133,98 124,109 124,120 C124,129 133,134 144,134 C155,134 164,129 164,120 C164,109 155,98 144,86 Z" />
+                    <!-- Subtle leaf center vein cutout -->
+                    <path
+                        android:strokeColor="#1B4432"
+                        android:strokeWidth="2.8"
+                        android:strokeLineCap="round"
+                        android:pathData="M144,102 L144,128 M144,116 L136,110 M144,120 L152,114" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <!-- 1. Halo ring sweeps around the mark -->
+    <target android:name="halo_ring">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="trimPathEnd"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType"
+                android:startOffset="40"
+                android:duration="760"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+
+    <!-- 2. Ground arc draws in -->
+    <target android:name="ground_arc">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="trimPathEnd"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType"
+                android:startOffset="0"
+                android:duration="340"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+
+    <!-- 3. Trunk grows upward -->
+    <target android:name="trunk_group">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="scaleY"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType"
+                android:startOffset="120"
+                android:duration="360"
+                android:interpolator="@android:interpolator/decelerate_cubic" />
+        </aapt:attr>
+    </target>
+
+    <!-- 4. Bottom canopy tier blooms with gentle overshoot -->
+    <target android:name="canopy_bottom">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
+                    android:startOffset="280"
+                    android:duration="380"
+                    android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
+                    android:startOffset="280"
+                    android:duration="380"
+                    android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 5. Middle canopy tier blooms -->
+    <target android:name="canopy_mid">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
+                    android:startOffset="410"
+                    android:duration="380"
+                    android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
+                    android:startOffset="410"
+                    android:duration="380"
+                    android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 6. Top crown blooms -->
+    <target android:name="canopy_top">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
+                    android:startOffset="540"
+                    android:duration="400"
+                    android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
+                    android:startOffset="540"
+                    android:duration="400"
+                    android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 7. Gentle breeze settle across the canopy -->
+    <target android:name="canopy_sway">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueFrom="0"
+                    android:valueTo="-3"
+                    android:valueType="floatType"
+                    android:startOffset="620"
+                    android:duration="180"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueFrom="-3"
+                    android:valueTo="1.8"
+                    android:valueType="floatType"
+                    android:duration="160"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueFrom="1.8"
+                    android:valueTo="0"
+                    android:valueType="floatType"
+                    android:duration="140"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar" />
+
+    <style name="Theme.Terrave.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/terrave_splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_tree_green</item>
+        <item name="windowSplashScreenAnimationDuration">3340</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_branding_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
+    </style>
+</resources>

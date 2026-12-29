@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:ordering="sequentially">
+    <objectAnimator
+        android:propertyName="scaleY"
+        android:startOffset="2736"
+        android:duration="67"
+        android:interpolator="@interpolator/tree_interp_0p333_0_0p667_1"
+        android:valueFrom="0.184"
+        android:valueTo="1.273"
+        android:valueType="floatType" />
+    <objectAnimator
+        android:propertyName="scaleY"
+        android:startOffset="0"
+        android:duration="100"
+        android:interpolator="@interpolator/tree_interp_0p167_0p167_0p833_0p833"
+        android:valueFrom="1.273"
+        android:valueTo="1"
+        android:valueType="floatType" />
+</set>

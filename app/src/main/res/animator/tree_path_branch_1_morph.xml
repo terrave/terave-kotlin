@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:ordering="sequentially">
+    <objectAnimator
+        android:propertyName="pathData"
+        android:startOffset="1635"
+        android:duration="200"
+        android:interpolator="@interpolator/tree_interp_0p167_0p167_0p833_0p833"
+        android:valueFrom="M27.884,67.176C27.884,67.176 30.559,69.606 30.978,71.758C30.978,71.758 -0.023,71.758 -0.023,71.758C-0.023,71.758 0.934,69.857 1.979,68.691C6.407,63.75 24.559,63.981 27.884,67.176Z"
+        android:valueTo="M15.747,-8.983C15.747,-8.983 24.684,22.231 30.978,71.758C30.978,71.758 -0.023,71.758 -0.023,71.758C-0.023,71.758 2.433,35.982 1.274,-6.696C1.265,-11.943 11.981,-13.059 15.747,-8.983Z"
+        android:valueType="pathType" />
+    <objectAnimator
+        android:propertyName="pathData"
+        android:startOffset="0"
+        android:duration="167"
+        android:interpolator="@interpolator/tree_interp_0p167_0p167_0p833_0p833"
+        android:valueFrom="M15.747,-8.983C15.747,-8.983 24.684,22.231 30.978,71.758C30.978,71.758 -0.023,71.758 -0.023,71.758C-0.023,71.758 2.433,35.982 1.274,-6.696C1.265,-11.943 11.981,-13.059 15.747,-8.983Z"
+        android:valueTo="M-20.491,-66.949C-20.491,-66.949 30.978,-12.603 30.978,71.758C30.978,71.758 -0.023,71.758 -0.023,71.758C-0.023,71.758 22.159,12.596 -27.271,-60.809C-30.977,-66.312 -24.625,-71.759 -20.491,-66.949Z"
+        android:valueType="pathType" />
+</set>

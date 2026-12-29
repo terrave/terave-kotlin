@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">Terrave</string>
+    <string name="login_subtitle">Field collection</string>
+    <string name="login_email_label">Email address</string>
+    <string name="login_password_label">Password</string>
+    <string name="login_submit">Sign in</string>
+    <string name="login_device_hint">Device registered on sign-in</string>
+    <string name="login_demo_hint">Demo accounts: field@terrave.test · manager@terrave.test · empty@terrave.test (password: password)</string>
+    <string name="assignments_title">My assignments</string>
+    <string name="assignments_empty_title">No units assigned</string>
+    <string name="assignments_empty_body">No units assigned. Ask a manager to assign your area.</string>
+    <string name="search_title">Search</string>
+    <string name="search_placeholder">Search name, code, or profile…</string>
+    <string name="search_min_chars">Enter at least 2 characters to search within your assignment.</string>
+    <string name="account_title">Account</string>
+    <string name="account_logout">Sign out</string>
+    <string name="unit_tab_profile">Profile</string>
+    <string name="unit_edit_profile">Edit profile</string>
+    <string name="unit_add_garden">Add garden</string>
+    <string name="garden_map_boundary">Map boundary</string>
+    <string name="garden_add_species">Add species</string>
+    <string name="garden_record_visit">Record visit</string>
+    <string name="garden_record_monitoring">Record monitoring</string>
+    <string name="boundary_title">Boundary</string>
+    <string name="boundary_submit">Submit boundary</string>
+    <string name="boundary_resubmit">Resubmit boundary</string>
+    <string name="boundary_flagged_banner">Boundary flagged for review. Adjust or redraw the polygon and resubmit.</string>
+    <string name="boundary_readonly_banner">Polygon submitted. Editing is locked unless flagged for review.</string>
+    <string name="permission_camera_rationale">Camera access is used to photograph units and plots directly in the field.</string>
+    <string name="permission_location_rationale">Location access captures GPS coordinates and walks garden boundaries.</string>
+    <string name="retry">Retry</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="back">Back</string>
+</resources>

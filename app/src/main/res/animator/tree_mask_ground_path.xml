@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="pathData"
+    android:startOffset="0"
+    android:duration="701"
+    android:interpolator="@interpolator/tree_interp_0p167_0p167_0p667_1"
+    android:valueFrom="M329.118,232.086C329.118,232.086 329.618,325.921 329.618,325.921C329.618,325.921 336.382,324.421 336.382,324.421C336.382,324.421 336.382,232.586 336.382,232.586C336.382,232.586 329.118,232.086 329.118,232.086Z"
+    android:valueTo="M65.118,236.586C65.118,236.586 65.118,327.421 65.118,327.421C65.118,327.421 339.882,329.421 339.882,329.421C339.882,329.421 339.882,237.586 339.882,237.586C339.882,237.586 65.118,236.586 65.118,236.586Z"
+    android:valueType="pathType" />

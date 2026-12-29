@@ -1,0 +1,6 @@
+{
+  "name": "Terrave",
+  "description": "Field collection app for forestry hierarchies, dynamic unit profiles, garden boundaries, plantings, visits, and monitoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

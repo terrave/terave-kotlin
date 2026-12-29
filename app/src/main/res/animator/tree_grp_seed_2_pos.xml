@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="translateY"
+    android:startOffset="801"
+    android:duration="133"
+    android:interpolator="@interpolator/tree_interp_0p167_0p167_0p833_0p833"
+    android:valueFrom="-269"
+    android:valueTo="0"
+    android:valueType="floatType" />

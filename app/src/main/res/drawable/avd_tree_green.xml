@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/vec_tree_green">
+    <target
+        android:name="mask_ground"
+        android:animation="@animator/tree_mask_ground_path" />
+    <target
+        android:name="path_seed_3"
+        android:animation="@animator/tree_path_seed_3_alpha" />
+    <target
+        android:name="grp_seed_3"
+        android:animation="@animator/tree_grp_seed_3_pos" />
+    <target
+        android:name="path_seed_2"
+        android:animation="@animator/tree_path_seed_2_alpha" />
+    <target
+        android:name="grp_seed_2"
+        android:animation="@animator/tree_grp_seed_2_pos" />
+    <target
+        android:name="path_seed_1"
+        android:animation="@animator/tree_path_seed_1_alpha" />
+    <target
+        android:name="grp_seed_1"
+        android:animation="@animator/tree_grp_seed_1_pos" />
+    <target
+        android:name="path_branch_2"
+        android:animation="@animator/tree_path_branch_2_morph" />
+    <target
+        android:name="path_branch_2"
+        android:animation="@animator/tree_path_branch_2_show" />
+    <target
+        android:name="path_branch_1"
+        android:animation="@animator/tree_path_branch_1_morph" />
+    <target
+        android:name="path_branch_1"
+        android:animation="@animator/tree_path_branch_1_show" />
+    <target
+        android:name="path_leaf_8"
+        android:animation="@animator/tree_path_leaf_8_show" />
+    <target
+        android:name="grp_leaf_8"
+        android:animation="@animator/tree_grp_leaf_8_scalex" />
+    <target
+        android:name="grp_leaf_8"
+        android:animation="@animator/tree_grp_leaf_8_scaley" />
+    <target
+        android:name="path_leaf_7"
+        android:animation="@animator/tree_path_leaf_7_show" />
+    <target
+        android:name="grp_leaf_7"
+        android:animation="@animator/tree_grp_leaf_7_scalex" />
+    <target
+        android:name="grp_leaf_7"
+        android:animation="@animator/tree_grp_leaf_7_scaley" />
+    <target
+        android:name="path_leaf_6"
+        android:animation="@animator/tree_path_leaf_6_show" />
+    <target
+        android:name="grp_leaf_6"
+        android:animation="@animator/tree_grp_leaf_6_scalex" />
+    <target
+        android:name="grp_leaf_6"
+        android:animation="@animator/tree_grp_leaf_6_scaley" />
+    <target
+        android:name="path_leaf_5"
+        android:animation="@animator/tree_path_leaf_5_show" />
+    <target
+        android:name="grp_leaf_5"
+        android:animation="@animator/tree_grp_leaf_5_scalex" />
+    <target
+        android:name="grp_leaf_5"
+        android:animation="@animator/tree_grp_leaf_5_scaley" />
+    <target
+        android:name="path_leaf_4"
+        android:animation="@animator/tree_path_leaf_4_show" />
+    <target
+        android:name="grp_leaf_4"
+        android:animation="@animator/tree_grp_leaf_4_scalex" />
+    <target
+        android:name="grp_leaf_4"
+        android:animation="@animator/tree_grp_leaf_4_scaley" />
+    <target
+        android:name="path_leaf_3"
+        android:animation="@animator/tree_path_leaf_3_show" />
+    <target
+        android:name="grp_leaf_3"
+        android:animation="@animator/tree_grp_leaf_3_scalex" />
+    <target
+        android:name="grp_leaf_3"
+        android:animation="@animator/tree_grp_leaf_3_scaley" />
+    <target
+        android:name="path_leaf_2"
+        android:animation="@animator/tree_path_leaf_2_show" />
+    <target
+        android:name="grp_leaf_2"
+        android:animation="@animator/tree_grp_leaf_2_scalex" />
+    <target
+        android:name="grp_leaf_2"
+        android:animation="@animator/tree_grp_leaf_2_scaley" />
+    <target
+        android:name="path_leaf_1"
+        android:animation="@animator/tree_path_leaf_1_show" />
+    <target
+        android:name="grp_leaf_1"
+        android:animation="@animator/tree_grp_leaf_1_scalex" />
+    <target
+        android:name="grp_leaf_1"
+        android:animation="@animator/tree_grp_leaf_1_scaley" />
+</animated-vector>

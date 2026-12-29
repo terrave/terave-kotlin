@@ -1,0 +1,90 @@
+{
+  "data": [
+    {
+      "id": "019c9a03-1111-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Grevillea robusta",
+      "common_name": "Grevillea",
+      "genus": "Grevillea",
+      "family": "Proteaceae",
+      "planting_unit_form": "tree"
+    },
+    {
+      "id": "019c9a03-1112-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Maesopsis eminii",
+      "common_name": "Musizi",
+      "genus": "Maesopsis",
+      "family": "Rhamnaceae",
+      "planting_unit_form": "tree"
+    },
+    {
+      "id": "019c9a03-1113-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Markhamia lutea",
+      "common_name": "Musambya",
+      "genus": "Markhamia",
+      "family": "Bignoniaceae",
+      "planting_unit_form": "tree"
+    },
+    {
+      "id": "019c9a03-1114-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Calliandra calothyrsus",
+      "common_name": "Calliandra",
+      "genus": "Calliandra",
+      "family": "Fabaceae",
+      "planting_unit_form": "shrub"
+    },
+    {
+      "id": "019c9a03-1115-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Persea americana",
+      "common_name": "Avocado",
+      "genus": "Persea",
+      "family": "Lauraceae",
+      "planting_unit_form": "tree"
+    },
+    {
+      "id": "019c9a03-1116-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Mangifera indica",
+      "common_name": "Mango",
+      "genus": "Mangifera",
+      "family": "Anacardiaceae",
+      "planting_unit_form": "tree"
+    },
+    {
+      "id": "019c9a03-1117-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Ficus natalensis",
+      "common_name": "Mutuba",
+      "genus": "Ficus",
+      "family": "Moraceae",
+      "planting_unit_form": "tree"
+    },
+    {
+      "id": "019c9a03-1118-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Bambusa vulgaris",
+      "common_name": "Common Bamboo",
+      "genus": "Bambusa",
+      "family": "Poaceae",
+      "planting_unit_form": "bamboo_clump"
+    },
+    {
+      "id": "019c9a03-1119-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Albizia coriaria",
+      "common_name": "Mugavu",
+      "genus": "Albizia",
+      "family": "Fabaceae",
+      "planting_unit_form": "tree"
+    },
+    {
+      "id": "019c9a03-1120-7036-af6d-9bfe2c63b4c8",
+      "scientific_name": "Sesbania sesban",
+      "common_name": "Sesbania",
+      "genus": "Sesbania",
+      "family": "Fabaceae",
+      "planting_unit_form": "shrub"
+    }
+  ],
+  "current_page": 1,
+  "last_page": 1,
+  "per_page": 20,
+  "total": 10,
+  "next_page_url": null,
+  "prev_page_url": null
+}

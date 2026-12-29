@@ -1,0 +1,82 @@
+{
+  "data": [
+    {
+      "id": "019c9a01-0001-7036-af6d-9bfe2c63b4c8",
+      "name": "Region",
+      "plural_name": "Regions",
+      "icon": "map",
+      "level_order": 6,
+      "code_prefix": "REG",
+      "code_strategy": "sequential",
+      "code_padding": 2,
+      "preview_next_code": "REG-02",
+      "is_leaf": false,
+      "child_type_id": "019c9a01-0002-7036-af6d-9bfe2c63b4c8"
+    },
+    {
+      "id": "019c9a01-0002-7036-af6d-9bfe2c63b4c8",
+      "name": "District",
+      "plural_name": "Districts",
+      "icon": "landmark",
+      "level_order": 5,
+      "code_prefix": "DST",
+      "code_strategy": "sequential",
+      "code_padding": 2,
+      "preview_next_code": "DST-02",
+      "is_leaf": false,
+      "child_type_id": "019c9a01-0003-7036-af6d-9bfe2c63b4c8"
+    },
+    {
+      "id": "019c9a01-0003-7036-af6d-9bfe2c63b4c8",
+      "name": "Sub-County",
+      "plural_name": "Sub-Counties",
+      "icon": "building-2",
+      "level_order": 4,
+      "code_prefix": "SCY",
+      "code_strategy": "sequential",
+      "code_padding": 2,
+      "preview_next_code": "SCY-03",
+      "is_leaf": false,
+      "child_type_id": "019c9a01-1111-7036-af6d-9bfe2c63b4c8"
+    },
+    {
+      "id": "019c9a01-1111-7036-af6d-9bfe2c63b4c8",
+      "name": "Parish",
+      "plural_name": "Parishes",
+      "icon": "home",
+      "level_order": 3,
+      "code_prefix": "PAR",
+      "code_strategy": "sequential",
+      "code_padding": 2,
+      "preview_next_code": "PAR-07",
+      "is_leaf": false,
+      "child_type_id": "019c9a01-2222-7036-af6d-9bfe2c63b4c8"
+    },
+    {
+      "id": "019c9a01-2222-7036-af6d-9bfe2c63b4c8",
+      "name": "Group",
+      "plural_name": "Groups",
+      "icon": "users",
+      "level_order": 2,
+      "code_prefix": "GRP",
+      "code_strategy": "sequential",
+      "code_padding": 2,
+      "preview_next_code": "GRP-15",
+      "is_leaf": false,
+      "child_type_id": "019c9a01-3333-7036-af6d-9bfe2c63b4c8"
+    },
+    {
+      "id": "019c9a01-3333-7036-af6d-9bfe2c63b4c8",
+      "name": "Farmer",
+      "plural_name": "Farmers",
+      "icon": "user",
+      "level_order": 1,
+      "code_prefix": null,
+      "code_strategy": "manual",
+      "code_padding": 3,
+      "preview_next_code": null,
+      "is_leaf": true,
+      "child_type_id": null
+    }
+  ]
+}
