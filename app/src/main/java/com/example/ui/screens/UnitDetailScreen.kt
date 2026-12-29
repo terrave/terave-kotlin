@@ -116,9 +116,11 @@ fun UnitDetailScreen(
             .filter { it.isIdentifier && !it.textValue.isNullOrBlank() }
             .map { UnitIdentifier(it.fieldName, it.textValue.orEmpty()) }
         val merged = (detail.identifiers + fromList + fromFields)
-            .filter { it.fieldName.isNotBlank() && it.value.isNotBlank() }
-            .distinctBy { it.fieldName.trim().lowercase() }
-        merged.filterNot { it.value.equals(detail.code, ignoreCase = true) }
+            .map { it.copy(fieldName = it.fieldName.trim(), value = it.value.trim()) }
+            .filter { it.value.isNotBlank() }
+            .distinctBy { it.value.lowercase() }
+        val codeTrimmed = detail.code.trim()
+        merged.filterNot { codeTrimmed.isNotEmpty() && it.value.equals(codeTrimmed, ignoreCase = true) }
     }
 
     Scaffold(
@@ -266,7 +268,7 @@ fun UnitDetailScreen(
                                     }
 
                                     displayIdentifiers.forEach { identifier ->
-                                        UnitMetaRow(label = identifier.fieldName) {
+                                        UnitMetaRow(label = identifier.fieldName.ifBlank { "Identifier" }) {
                                             Text(
                                                 text = identifier.value,
                                                 style = MaterialTheme.typography.bodyMedium.copy(
@@ -406,7 +408,8 @@ fun UnitDetailScreen(
                                     item = child,
                                     subtitle = buildChildSummary(child),
                                     onClick = { onOpenChild(child) },
-                                    testTag = "child_unit_${child.code}"
+                                    testTag = "child_unit_${child.code}",
+                                    showAllIdentifiers = true
                                 )
                             }
                         }

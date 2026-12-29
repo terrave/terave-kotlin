@@ -673,16 +673,24 @@ fun UnitListCard(
     subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    testTag: String? = null
+    testTag: String? = null,
+    showAllIdentifiers: Boolean = false
 ) {
-    val extraIdentifiers = remember(item.identifiers, item.code, item.displayTitle) {
-        item.identifiers
-            .filter { it.fieldName.isNotBlank() && it.value.isNotBlank() }
-            .distinctBy { "${it.fieldName.trim().lowercase()}=${it.value.trim().lowercase()}" }
-            .filterNot {
-                it.value.equals(item.code, ignoreCase = true) ||
-                    it.value.equals(item.displayTitle, ignoreCase = true)
-            }
+    val extraIdentifiers = remember(showAllIdentifiers, item.identifiers, item.code, item.displayTitle) {
+        if (!showAllIdentifiers) {
+            emptyList()
+        } else {
+            val shownTitle = item.displayTitle.trim()
+            val shownCode = item.code.trim()
+            item.identifiers
+                .map { it.copy(value = it.value.trim()) }
+                .filter { it.value.isNotBlank() }
+                .distinctBy { it.value.lowercase() }
+                .filterNot { id ->
+                    (shownCode.isNotEmpty() && id.value.equals(shownCode, ignoreCase = true)) ||
+                        (shownTitle.isNotEmpty() && id.value.equals(shownTitle, ignoreCase = true))
+                }
+        }
     }
 
     Surface(
@@ -769,27 +777,16 @@ fun UnitListCard(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${identifier.fieldName}:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = identifier.value,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = identifier.value,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
                         }
                     }
                 }

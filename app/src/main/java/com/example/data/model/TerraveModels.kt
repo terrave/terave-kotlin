@@ -118,8 +118,8 @@ data class UnitTypeDto(
 
 @JsonClass(generateAdapter = true)
 data class UnitIdentifier(
-    @Json(name = "field_name") val fieldName: String,
-    @Json(name = "value") val value: String
+    @Json(name = "field_name") val fieldName: String = "",
+    @Json(name = "value") val value: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -153,7 +153,9 @@ data class UnitListItem(
             val nonCodeId = identifiers.firstOrNull {
                 !it.fieldName.endsWith("ID", ignoreCase = true) && it.value.isNotBlank()
             }?.value
-            return nonCodeId ?: name.ifBlank { code }
+            return nonCodeId ?: name.ifBlank { code }.ifBlank {
+                identifiers.firstOrNull { it.value.isNotBlank() }?.value.orEmpty()
+            }
         }
 }
 

@@ -53,7 +53,7 @@ interface TerraveApiService {
     suspend fun getAssignments(
         @Query("page") page: Int = 1,
         @Query("per_page") perPage: Int = 20
-    ): Response<PaginatedResponse<UnitListItem>>
+    ): Response<ResponseBody>
 
     @GET("unit-types")
     suspend fun getUnitTypes(): Response<DataEnvelope<List<UnitTypeDto>>>
@@ -69,7 +69,7 @@ interface TerraveApiService {
         @Query("q") query: String,
         @Query("page") page: Int = 1,
         @Query("per_page") perPage: Int = 20
-    ): Response<PaginatedResponse<UnitListItem>>
+    ): Response<ResponseBody>
 
     @GET("units/{unit}")
     suspend fun getUnitDetailRaw(
@@ -81,7 +81,7 @@ interface TerraveApiService {
         @Path("unit") unitId: String,
         @Query("page") page: Int = 1,
         @Query("per_page") perPage: Int = 20
-    ): Response<PaginatedResponse<UnitListItem>>
+    ): Response<ResponseBody>
 
     @GET("units/{unit}/gardens")
     suspend fun getUnitGardens(

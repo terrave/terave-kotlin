@@ -228,18 +228,26 @@ class RealTerraveRepository(
 
     override suspend fun getUnitTypes(): List<UnitTypeDto> = unwrapEnvelope(safeCall { api.getUnitTypes() })
 
-    override suspend fun getAssignments(page: Int, perPage: Int): PaginatedResponse<UnitListItem> =
-        unwrapBody(safeCall { api.getAssignments(page, perPage) })
+    override suspend fun getAssignments(page: Int, perPage: Int): PaginatedResponse<UnitListItem> {
+        val resp = safeCall("GET", "assignments") { api.getAssignments(page, perPage) }
+        if (!resp.isSuccessful) throw parseError(resp, "GET ${currentApiUrl("assignments")}")
+        val raw = resp.body()?.string() ?: throw TerraveApiException(resp.code(), "Empty response body.")
+        return TerraveJsonParser.parsePaginatedUnitList(raw)
+    }
 
     override suspend fun getUnitDetail(unitId: String): UnitDetail {
-        val resp = safeCall { api.getUnitDetailRaw(unitId) }
+        val resp = safeCall("GET", "units/$unitId") { api.getUnitDetailRaw(unitId) }
         if (!resp.isSuccessful) throw parseError(resp)
         val raw = resp.body()?.string() ?: throw TerraveApiException(resp.code(), "Empty response body.")
         return parseUnitDetailJson(raw)
     }
 
-    override suspend fun getUnitChildren(unitId: String, page: Int, perPage: Int): PaginatedResponse<UnitListItem> =
-        unwrapBody(safeCall { api.getUnitChildren(unitId, page, perPage) })
+    override suspend fun getUnitChildren(unitId: String, page: Int, perPage: Int): PaginatedResponse<UnitListItem> {
+        val resp = safeCall("GET", "units/$unitId/children") { api.getUnitChildren(unitId, page, perPage) }
+        if (!resp.isSuccessful) throw parseError(resp, "GET ${currentApiUrl("units/$unitId/children")}")
+        val raw = resp.body()?.string() ?: throw TerraveApiException(resp.code(), "Empty response body.")
+        return TerraveJsonParser.parsePaginatedUnitList(raw)
+    }
 
     override suspend fun getUnitGardens(unitId: String, page: Int, perPage: Int): PaginatedResponse<GardenDto> =
         unwrapBody(safeCall { api.getUnitGardens(unitId, page, perPage) })
@@ -249,8 +257,12 @@ class RealTerraveRepository(
         query: String,
         page: Int,
         perPage: Int
-    ): PaginatedResponse<UnitListItem> =
-        unwrapBody(safeCall { api.searchUnits(unitTypeId, query, page, perPage) })
+    ): PaginatedResponse<UnitListItem> {
+        val resp = safeCall("GET", "units/search") { api.searchUnits(unitTypeId, query, page, perPage) }
+        if (!resp.isSuccessful) throw parseError(resp, "GET ${currentApiUrl("units/search")}")
+        val raw = resp.body()?.string() ?: throw TerraveApiException(resp.code(), "Empty response body.")
+        return TerraveJsonParser.parsePaginatedUnitList(raw)
+    }
 
     override suspend fun getUnitTemplates(unitTypeId: String): List<ProfileTemplateDef> =
         unwrapEnvelope(safeCall { api.getUnitTemplates(unitTypeId) })
@@ -446,21 +458,21 @@ class RealTerraveRepository(
                 val fields = buildList {
                     for (j in 0 until fArr.length()) {
                         val f = fArr.getJSONObject(j)
-                        val fType = f.optString("field_type", "text")
+                        val fType = TerraveJsonParser.optCleanString(f, "field_type", "text").ifBlank { "text" }
                         val loc = if (fType == "location") {
                             f.optJSONObject("value")?.let {
                                 LocationValue(it.optDouble("lat"), it.optDouble("lng"))
                             }
                         } else null
                         val textVal = if (fType == "location" || f.isNull("value")) null else f.opt("value")?.toString()
-                        val rawUrl = if (f.isNull("url")) null else f.optString("url").takeIf { it.isNotBlank() }
+                        val rawUrl = TerraveJsonParser.optNullableString(f, "url")
                         val resolvedUrl = rawUrl?.let {
                             if (it.startsWith("/")) "${AppConfig.getServerOrigin(context)}$it" else it
                         }
                         add(
                             UnitFieldValue(
-                                id = f.getString("id"),
-                                fieldName = f.optString("field_name"),
+                                id = TerraveJsonParser.optCleanString(f, "id"),
+                                fieldName = TerraveJsonParser.optCleanString(f, "field_name"),
                                 fieldType = fType,
                                 textValue = textVal,
                                 locationValue = loc,
@@ -470,47 +482,44 @@ class RealTerraveRepository(
                         )
                     }
                 }
-                add(UnitDetailTemplate(tObj.getString("id"), tObj.optString("name"), fields))
+                add(
+                    UnitDetailTemplate(
+                        TerraveJsonParser.optCleanString(tObj, "id"),
+                        TerraveJsonParser.optCleanString(tObj, "name"),
+                        fields
+                    )
+                )
             }
         }
         val identifiersArr = data.optJSONArray("identifiers")
         val identifiers = if (identifiersArr != null) {
-            buildList {
-                for (i in 0 until identifiersArr.length()) {
-                    val obj = identifiersArr.optJSONObject(i) ?: continue
-                    val fn = obj.optString("field_name")
-                    val v = obj.optString("value")
-                    if (fn.isNotBlank() && v.isNotBlank()) add(UnitIdentifier(fn, v))
-                }
-            }
+            TerraveJsonParser.parseIdentifiersArray(identifiersArr)
         } else {
             templates.flatMap { it.fields }
                 .filter { it.isIdentifier && !it.textValue.isNullOrBlank() }
                 .map { UnitIdentifier(it.fieldName, it.textValue.orEmpty()) }
         }
         return UnitDetail(
-            id = data.getString("id"),
-            code = data.optString("code"),
-            name = data.optString("name"),
-            path = data.optString("path"),
-            parent = parentObj?.let { UnitParentRef(it.getString("id"), it.optString("code"), it.optString("name")) },
-            unitType = parseUnitTypeRef(typeObj),
-            childType = childTypeObj?.let { parseUnitTypeRef(it) },
+            id = TerraveJsonParser.optCleanString(data, "id"),
+            code = TerraveJsonParser.optCleanString(data, "code"),
+            name = TerraveJsonParser.optCleanString(data, "name"),
+            path = TerraveJsonParser.optCleanString(data, "path"),
+            parent = parentObj?.let {
+                UnitParentRef(
+                    TerraveJsonParser.optCleanString(it, "id"),
+                    TerraveJsonParser.optCleanString(it, "code"),
+                    TerraveJsonParser.optCleanString(it, "name")
+                )
+            },
+            unitType = TerraveJsonParser.parseUnitTypeRef(typeObj),
+            childType = childTypeObj?.let { TerraveJsonParser.parseUnitTypeRef(it) },
             childrenCount = data.optInt("children_count", 0),
             gardensCount = data.optInt("gardens_count", 0),
-            createdAt = data.optString("created_at"),
+            createdAt = TerraveJsonParser.optCleanString(data, "created_at"),
             templates = templates,
             identifiers = identifiers
         )
     }
-
-    private fun parseUnitTypeRef(obj: JSONObject) = UnitTypeRef(
-        id = obj.getString("id"),
-        name = obj.optString("name"),
-        pluralName = obj.optString("plural_name"),
-        icon = obj.optString("icon", "hexagon"),
-        levelOrder = obj.optInt("level_order", 1)
-    )
 
     private fun currentApiUrl(path: String): String =
         "${AppConfig.getServerOrigin(context)}/api/app/${path.trimStart('/')}"
@@ -534,27 +543,7 @@ class RealTerraveRepository(
 
     private fun parseSessionPayload(rawJson: String, requestLabel: String, httpCode: Int): SessionPayload {
         return try {
-            val root = JSONObject(rawJson)
-            val data = root.optJSONObject("data") ?: root
-            // Support assignments as either a JSON array OR a Laravel paginator object { "data": [...] }
-            val assignmentsArray: JSONArray = when (val rawAssignments = data.opt("assignments")) {
-                is JSONArray -> rawAssignments
-                is JSONObject -> rawAssignments.optJSONArray("data") ?: JSONArray()
-                else -> JSONArray()
-            }
-            val normalised = JSONObject(data.toString()).apply {
-                put("assignments", assignmentsArray)
-                if (!has("unit_types") || isNull("unit_types")) put("unit_types", JSONArray())
-                if (!has("can_collect") || isNull("can_collect")) {
-                    put("can_collect", optString("role", "field-officer") != "analyst")
-                }
-            }
-            moshi.adapter(SessionPayload::class.java).fromJson(normalised.toString())
-                ?: throw TerraveApiException(
-                    httpCode,
-                    "Unexpected session response format.",
-                    technicalDetails = "$requestLabel\nHTTP $httpCode\nBody: ${rawJson.take(500)}"
-                )
+            TerraveJsonParser.parseSessionPayload(rawJson)
         } catch (e: TerraveApiException) {
             throw e
         } catch (e: Exception) {

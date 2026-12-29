@@ -183,6 +183,7 @@ class OfflineFirstTerraveRepository(
     override suspend fun getUnitDetail(unitId: String): UnitDetail {
         val resolvedId = resolveId(unitId)
         val cached = dao.getUnit(unitId) ?: dao.getUnit(resolvedId)
+        val cachedDetail = cached?.detailJson?.takeIf { it.isNotBlank() }?.let { fromJson<UnitDetail>(it) }
         if (networkMonitor.isEffectivelyOnline.value && cached?.syncState != SyncState.PENDING && !unitId.startsWith("local-")) {
             try {
                 val fresh = remote.getUnitDetail(resolvedId)
@@ -190,11 +191,11 @@ class OfflineFirstTerraveRepository(
                 return fresh
             } catch (e: TerraveApiException) {
                 if (e.isUnauthorized) throw e
-                cached?.let { return fromJson(it.detailJson)!! }
+                if (cachedDetail != null) return cachedDetail
                 throw e
             }
         }
-        cached?.let { return fromJson(it.detailJson)!! }
+        if (cachedDetail != null) return cachedDetail
         return remote.getUnitDetail(resolvedId).also {
             upsertCachedUnit(it, parentId = it.parent?.id, syncState = SyncState.SYNCED)
         }
@@ -203,24 +204,43 @@ class OfflineFirstTerraveRepository(
     override suspend fun getUnitChildren(unitId: String, page: Int, perPage: Int): PaginatedResponse<UnitListItem> {
         val resolvedId = resolveId(unitId)
         if (networkMonitor.isEffectivelyOnline.value && !unitId.startsWith("local-")) {
-            runCatching { remote.getUnitChildren(resolvedId, page, perPage) }.onSuccess { resp ->
-                // Merge server children with any locally pending children under this parent
+            try {
+                val resp = remote.getUnitChildren(resolvedId, page, perPage)
                 resp.data.forEach { item ->
                     val existing = dao.getUnit(item.id)
                     if (existing == null || existing.syncState == SyncState.SYNCED) {
-                        val existingDetail = existing?.let { fromJson<UnitDetail>(it.detailJson) }
-                        if (existingDetail == null) {
-                            runCatching { remote.getUnitDetail(item.id) }.onSuccess { det ->
-                                upsertCachedUnit(det, parentId = det.parent?.id, syncState = SyncState.SYNCED)
-                            }
-                        }
+                        dao.upsertUnit(
+                            CachedUnitEntity(
+                                id = item.id,
+                                parentId = item.parentId ?: existing?.parentId ?: unitId,
+                                unitTypeId = item.unitType.id,
+                                code = item.code,
+                                name = item.name,
+                                path = item.path,
+                                listItemJson = toJson(item),
+                                detailJson = existing?.detailJson.orEmpty(),
+                                syncState = SyncState.SYNCED
+                            )
+                        )
                     }
                 }
-                val localPending = dao.getChildUnits(unitId)
-                    .filter { it.syncState == SyncState.PENDING }
-                    .mapNotNull { fromJson<UnitListItem>(it.listItemJson) }
-                    .filter { pending -> resp.data.none { it.id == pending.id } }
-                return paginate(localPending + resp.data, page, perPage)
+                val localPending = if (page == 1) {
+                    dao.getChildUnits(unitId)
+                        .filter { it.syncState == SyncState.PENDING }
+                        .mapNotNull { fromJson<UnitListItem>(it.listItemJson) }
+                        .filter { pending -> resp.data.none { it.id == pending.id } }
+                } else {
+                    emptyList()
+                }
+                val merged = localPending + resp.data
+                return resp.copy(
+                    data = merged,
+                    total = resp.total + localPending.size
+                )
+            } catch (e: TerraveApiException) {
+                if (e.isUnauthorized) throw e
+            } catch (_: Exception) {
+                // Fall back to cached children below when unreachable
             }
         }
         val cached = dao.getChildUnits(unitId).mapNotNull { fromJson<UnitListItem>(it.listItemJson) }
@@ -733,22 +753,25 @@ class OfflineFirstTerraveRepository(
         dao.getBlob(KEY_SESSION)?.let { fromJson<SessionPayload>(it) }
 
     private suspend fun upsertCachedUnit(detail: UnitDetail, parentId: String?, syncState: String) {
-        val resolvedIdentifiers = (
-            detail.identifiers +
-                detail.templates.flatMap { it.fields }
-                    .filter { it.isIdentifier && !it.textValue.isNullOrBlank() }
-                    .map { UnitIdentifier(it.fieldName, it.textValue.orEmpty()) }
-            )
-            .filter { it.fieldName.isNotBlank() && it.value.isNotBlank() }
-            .distinctBy { "${it.fieldName.trim().lowercase()}=${it.value.trim().lowercase()}" }
+        val existingEntity = dao.getUnit(detail.id)
+        val existingIdentifiers = existingEntity
+            ?.let { fromJson<UnitListItem>(it.listItemJson)?.identifiers }
+            .orEmpty()
+        val templateIdentifiers = detail.templates.flatMap { it.fields }
+            .filter { it.isIdentifier && !it.textValue.isNullOrBlank() }
+            .map { UnitIdentifier(it.fieldName, it.textValue.orEmpty()) }
+        val resolvedIdentifiers = (detail.identifiers + templateIdentifiers + existingIdentifiers)
+            .filter { it.value.isNotBlank() }
+            .distinctBy { it.value.trim().lowercase() }
             .ifEmpty { listOf(UnitIdentifier("${detail.unitType.name} Name", detail.name)) }
 
+        val effectiveParentId = parentId ?: existingEntity?.parentId
         val listItem = UnitListItem(
             id = detail.id,
             code = detail.code,
             name = detail.name,
             path = detail.path,
-            parentId = parentId,
+            parentId = effectiveParentId,
             unitType = detail.unitType,
             childType = detail.childType,
             hasChildren = detail.childrenCount > 0,
@@ -760,7 +783,7 @@ class OfflineFirstTerraveRepository(
         dao.upsertUnit(
             CachedUnitEntity(
                 id = detail.id,
-                parentId = parentId,
+                parentId = effectiveParentId,
                 unitTypeId = detail.unitType.id,
                 code = detail.code,
                 name = detail.name,
@@ -806,7 +829,8 @@ class OfflineFirstTerraveRepository(
                             fieldType = f.fieldType,
                             textValue = if (f.fieldType == "location") null else req.profile[f.id],
                             locationValue = req.locations[f.id],
-                            url = req.uploadUris[f.id] ?: req.uploadLabels[f.id]
+                            url = req.uploadUris[f.id] ?: req.uploadLabels[f.id],
+                            isIdentifier = f.isIdentifier
                         )
                     }
             )
